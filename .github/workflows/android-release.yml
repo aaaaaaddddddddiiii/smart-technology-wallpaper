@@ -24,9 +24,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
       - name: Preparar proyecto
-        run: unzip -q smart-app-v2.zip -d android-project
+        run: unzip -q smart-app-v3.zip -d android-project
       - name: Recuperar o crear clave de firma cifrada
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,7 +54,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/SmartTechnology.apk"
       - name: Verificar firma
         run: |
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs SmartTechnology.apk
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)" verify --verbose --print-certs SmartTechnology.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SmartTechnology-signed-apk
