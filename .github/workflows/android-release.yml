@@ -1,0 +1,66 @@
+name: Compilar fondo animado firmado
+on:
+  workflow_dispatch:
+    inputs:
+      initialize_key:
+        description: 'Solo en la primera compilación: crear la clave de firma'
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: write
+concurrency:
+  group: firma-smart-technology
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+      - name: Preparar proyecto
+        run: unzip -q smart-app-v2.zip -d android-project
+      - name: Recuperar o crear clave de firma cifrada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          INIT: ${{ inputs.initialize_key }}
+        run: |
+          set -euo pipefail
+          if [ ${#SIGNING_PASSWORD} -lt 32 ]; then echo 'La frase de firma debe tener al menos 32 caracteres.' >&2; exit 1; fi
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/signing-key-v1")
+          if [ "$status" = 200 ]; then
+            gh release download signing-key-v1 --pattern 'smart-technology-signing.p12' --dir "$RUNNER_TEMP" --repo "$GITHUB_REPOSITORY"
+          elif [ "$status" = 404 ] && [ "$INIT" = true ]; then
+            keytool -genkeypair -alias smarttechnology -keyalg RSA -keysize 4096 -validity 36500 -storetype PKCS12 -keystore "$RUNNER_TEMP/smart-technology-signing.p12" -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD -dname 'CN=Smart Technology,O=Smart Technology,C=EC' -noprompt
+            gh release create signing-key-v1 "$RUNNER_TEMP/smart-technology-signing.p12" --repo "$GITHUB_REPOSITORY" --title 'Respaldo cifrado de firma' --notes 'Este archivo está cifrado. Conserva la frase secreta: es necesaria para firmar futuras actualizaciones.'
+          else
+            echo "No se encontró el respaldo o no se pudo verificar su estado: $status" >&2; exit 1
+          fi
+          keytool -list -keystore "$RUNNER_TEMP/smart-technology-signing.p12" -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias smarttechnology >/dev/null
+      - name: Compilar APK de lanzamiento
+        working-directory: android-project
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/smart-technology-signing.p12
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/SmartTechnology.apk"
+      - name: Verificar firma
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs SmartTechnology.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartTechnology-signed-apk
+          path: SmartTechnology.apk
+      - name: Publicar APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.${GITHUB_RUN_NUMBER}" SmartTechnology.apk --repo "$GITHUB_REPOSITORY" --title "Smart Technology v1.${GITHUB_RUN_NUMBER}" --notes 'APK firmada de Smart Technology.'
