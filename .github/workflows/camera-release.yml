@@ -25,7 +25,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Preparar proyecto
-        run: unzip -q smart-camera-v3.zip -d android-project
+        run: unzip -q smart-camera-v4.zip -d android-project
       - name: Recuperar o crear clave de firma cifrada
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,4 +62,4 @@ jobs:
       - name: Publicar APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.${GITHUB_RUN_NUMBER}" ScreenCamera.apk --repo "$GITHUB_REPOSITORY" --title "Cámara de Pantalla v1.${GITHUB_RUN_NUMBER}" --notes 'APK firmada de Cámara de Pantalla.'
+        run: gh release create "camera-v1.${GITHUB_RUN_NUMBER}" ScreenCamera.apk --repo "$GITHUB_REPOSITORY" --title "Cámara de Pantalla v1.${GITHUB_RUN_NUMBER}" --notes 'APK firmada de Cámara de Pantalla.'
