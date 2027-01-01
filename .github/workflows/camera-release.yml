@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ ${#SIGNING_PASSWORD} -lt 32 ]; then echo 'La frase de firma debe tener al menos 32 caracteres.' >&2; exit 1; fi
-          status=$(curl -sS -o /dev/null -w '%{http_code}' "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/signing-key-v1")
+          status=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -o /dev/null -w '%{http_code}' "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/signing-key-v1")
           if [ "$status" = 200 ]; then
             gh release download signing-key-v1 --pattern 'smart-technology-signing.p12' --dir "$RUNNER_TEMP" --repo "$GITHUB_REPOSITORY"
           elif [ "$status" = 404 ] && [ "$INIT" = true ]; then
