@@ -25,7 +25,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Preparar proyecto
-        run: unzip -q smart-camera-v1.zip -d android-project
+        run: unzip -q smart-camera-v2.zip -d android-project
       - name: Recuperar o crear clave de firma cifrada
         env:
           GH_TOKEN: ${{ github.token }}
